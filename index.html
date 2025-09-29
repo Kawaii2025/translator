@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中日互译工具</title>
+    <!-- 引入Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    
+    <!-- 配置Tailwind自定义主题 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        secondary: '#10B981',
+                        neutral: '#64748B',
+                        dark: '#1E293B',
+                        light: '#F8FAFC'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    
+    <!-- 自定义工具类 -->
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .text-shadow {
+                text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            }
+            .sentence-item {
+                @apply py-2 px-3 rounded-md mb-1 transition-all duration-200;
+            }
+            .sentence-item:hover {
+                @apply bg-slate-50;
+            }
+            .sentence-item.active {
+                @apply bg-primary/10 border-l-4 border-primary;
+            }
+        }
+    </style>
+    
+    <style>
+        /* 全局动画设置 */
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* 滚动条美化 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 3px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        
+        /* 句子高亮同步效果 */
+        .sync-highlight {
+            animation: highlight 1.5s ease-in-out;
+        }
+        
+        @keyframes highlight {
+            0% { background-color: rgba(59, 130, 246, 0.1); }
+            50% { background-color: rgba(59, 130, 246, 0.2); }
+            100% { background-color: rgba(59, 130, 246, 0.1); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-50 to-slate-100 min-h-screen font-sans text-dark">
+    <!-- 页面容器 -->
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+        <!-- 标题区域 -->
+        <header class="text-center mb-8 fade-in">
+            <h1 class="text-[clamp(2rem,5vw,3rem)] font-bold text-dark mb-2 text-shadow">
+                <i class="fa fa-language text-primary mr-3"></i>中日互译工具
+            </h1>
+            <p class="text-neutral text-lg max-w-2xl mx-auto">
+                句子级精准互译，每句话都能双向快速对应
+            </p>
+        </header>
+        
+        <!-- 主要翻译区域 -->
+        <main class="bg-white rounded-2xl shadow-xl overflow-hidden transition-all duration-300 hover:shadow-2xl fade-in" style="animation-delay: 0.1s">
+            <!-- 语言选择栏 -->
+            <div class="flex flex-wrap md:flex-nowrap border-b border-slate-200">
+                <div class="w-full md:w-1/2 p-4 border-b md:border-b-0 md:border-r border-slate-200 bg-slate-50 flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <img src="https://picsum.photos/id/237/32/32" alt="中国国旗" class="w-6 h-6 rounded-full object-cover">
+                        <span class="font-medium">中文</span>
+                        <span id="chinese-sentence-count" class="text-xs bg-slate-200 px-2 py-0.5 rounded-full">0 句</span>
+                    </div>
+                    <button id="clear-chinese" class="p-2 rounded-full hover:bg-slate-200 transition-colors duration-200 text-neutral">
+                        <i class="fa fa-times"></i>
+                    </button>
+                </div>
+                <div class="w-full md:w-1/2 p-4 bg-slate-50 flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <img src="https://picsum.photos/id/238/32/32" alt="日本国旗" class="w-6 h-6 rounded-full object-cover">
+                        <span class="font-medium">日语</span>
+                        <span id="japanese-sentence-count" class="text-xs bg-slate-200 px-2 py-0.5 rounded-full">0 句</span>
+                    </div>
+                    <button id="clear-japanese" class="p-2 rounded-full hover:bg-slate-200 transition-colors duration-200 text-neutral">
+                        <i class="fa fa-times"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- 交换按钮 -->
+            <div class="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 z-10">
+                <button id="swap-languages" class="bg-primary hover:bg-primary/90 text-white rounded-full w-10 h-10 flex items-center justify-center shadow-lg transition-all duration-300 hover:scale-110">
+                    <i class="fa fa-exchange"></i>
+                </button>
+            </div>
+            
+            <!-- 文本输入和显示区域 -->
+            <div class="flex flex-col md:flex-row relative pt-6">
+                <!-- 中文区域 -->
+                <div class="w-full md:w-1/2 p-4 md:border-r border-slate-200">
+                    <div class="mb-3">
+                        <textarea 
+                            id="chinese-input" 
+                            placeholder="请输入中文，每句以句号、问号或感叹号结尾..." 
+                            class="w-full h-[120px] p-4 rounded-lg border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none resize-none transition-all duration-200"
+                        ></textarea>
+                        <div class="flex justify-between mt-2 text-sm text-neutral">
+                            <span id="chinese-char-count">0 字符</span>
+                            <button id="add-chinese" class="text-primary hover:text-primary/80 transition-colors duration-200">
+                                <i class="fa fa-plus-circle mr-1"></i>添加到列表
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="text-sm font-medium mb-2 text-slate-700">句子列表：</div>
+                    <div id="chinese-sentences" class="w-full h-[280px] md:h-[360px] p-2 rounded-lg border border-slate-200 overflow-auto bg-slate-50">
+                        <div class="text-neutral italic text-center py-8">添加句子后将显示在这里...</div>
+                    </div>
+                </div>
+                
+                <!-- 日语区域 -->
+                <div class="w-full md:w-1/2 p-4">
+                    <div class="mb-3">
+                        <textarea 
+                            id="japanese-input" 
+                            placeholder="请输入日语，每句以句号、问号或感叹号结尾..." 
+                            class="w-full h-[120px] p-4 rounded-lg border border-slate-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none resize-none transition-all duration-200"
+                        ></textarea>
+                        <div class="flex justify-between mt-2 text-sm text-neutral">
+                            <span id="japanese-char-count">0 字符</span>
+                            <button id="add-japanese" class="text-primary hover:text-primary/80 transition-colors duration-200">
+                                <i class="fa fa-plus-circle mr-1"></i>添加到列表
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="text-sm font-medium mb-2 text-slate-700">句子列表：</div>
+                    <div id="japanese-sentences" class="w-full h-[280px] md:h-[360px] p-2 rounded-lg border border-slate-200 overflow-auto bg-slate-50">
+                        <div class="text-neutral italic text-center py-8">添加句子后将显示在这里...</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 翻译按钮区域 -->
+            <div class="p-6 bg-slate-50 border-t border-slate-200 flex flex-wrap justify-center gap-4">
+                <button id="translate-zh-to-jp" class="bg-primary hover:bg-primary/90 text-white font-medium py-3 px-8 rounded-full shadow-md hover:shadow-lg transition-all duration-300 flex items-center space-x-2 transform hover:-translate-y-1">
+                    <i class="fa fa-arrow-right"></i>
+                    <span>中文翻译为日语</span>
+                </button>
+                <button id="translate-jp-to-zh" class="bg-secondary hover:bg-secondary/90 text-white font-medium py-3 px-8 rounded-full shadow-md hover:shadow-lg transition-all duration-300 flex items-center space-x-2 transform hover:-translate-y-1">
+                    <i class="fa fa-arrow-left"></i>
+                    <span>日语翻译为中文</span>
+                </button>
+                <button id="clear-all" class="bg-neutral hover:bg-neutral/90 text-white font-medium py-3 px-6 rounded-full shadow-md hover:shadow-lg transition-all duration-300 flex items-center space-x-2 transform hover:-translate-y-1">
+                    <i class="fa fa-trash"></i>
+                    <span>清空全部</span>
+                </button>
+            </div>
+        </main>
+        
+        <!-- 功能介绍区域 -->
+        <section class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 fade-in" style="animation-delay: 0.2s">
+            <div class="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-all duration-300 transform hover:-translate-y-1">
+                <div class="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mb-4">
+                    <i class="fa fa-list-ol text-primary text-xl"></i>
+                </div>
+                <h3 class="text-xl font-semibold mb-2">句子级对应</h3>
+                <p class="text-neutral">每句话单独显示，中文与日语句子一一对应，方便对照查看和管理。</p>
+            </div>
+            
+            <div class="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-all duration-300 transform hover:-translate-y-1">
+                <div class="w-12 h-12 bg-secondary/10 rounded-full flex items-center justify-center mb-4">
+                    <i class="fa fa-exchange text-secondary text-xl"></i>
+                </div>
+                <h3 class="text-xl font-semibold mb-2">双向高亮</h3>
+                <p class="text-neutral">点击任意句子，对应的翻译句子会同步高亮，快速定位对应内容。</p>
+            </div>
+            
+            <div class="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition-all duration-300 transform hover:-translate-y-1">
+                <div class="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center mb-4">
+                    <i class="fa fa-language text-purple-500 text-xl"></i>
+                </div>
+                <h3 class="text-xl font-semibold mb-2">精准翻译</h3>
+                <p class="text-neutral">支持单句和批量翻译，保持句子结构和对应关系，提升翻译效率。</p>
+            </div>
+        </section>
+        
+        <!-- 页脚 -->
+        <footer class="mt-16 text-center text-neutral text-sm">
+            <p>© 2023 中日互译工具 | 句子级精准互译助手</p>
+        </footer>
+    </div>
+    
+    <!-- 通知提示 -->
+    <div id="notification" class="fixed bottom-6 right-6 bg-dark text-white px-4 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 flex items-center space-x-2">
+        <i class="fa fa-check-circle"></i>
+        <span id="notification-text">操作成功</span>
+    </div>
+
+    <script>
+        // 存储句子数据
+        let sentencesData = {
+            chinese: [],
+            japanese: []
+        };
+        
+        // DOM元素
+        const chineseInput = document.getElementById('chinese-input');
+        const japaneseInput = document.getElementById('japanese-input');
+        const chineseSentencesContainer = document.getElementById('chinese-sentences');
+        const japaneseSentencesContainer = document.getElementById('japanese-sentences');
+        const addChineseBtn = document.getElementById('add-chinese');
+        const addJapaneseBtn = document.getElementById('add-japanese');
+        const translateZhToJpBtn = document.getElementById('translate-zh-to-jp');
+        const translateJpToZhBtn = document.getElementById('translate-jp-to-zh');
+        const clearChineseBtn = document.getElementById('clear-chinese');
+        const clearJapaneseBtn = document.getElementById('clear-japanese');
+        const clearAllBtn = document.getElementById('clear-all');
+        const swapBtn = document.getElementById('swap-languages');
+        const chineseCharCount = document.getElementById('chinese-char-count');
+        const japaneseCharCount = document.getElementById('japanese-char-count');
+        const chineseSentenceCount = document.getElementById('chinese-sentence-count');
+        const japaneseSentenceCount = document.getElementById('japanese-sentence-count');
+        const notification = document.getElementById('notification');
+        const notificationText = document.getElementById('notification-text');
+        
+        // 示例翻译数据 - 实际应用中会替换为API调用
+        const zhToJpTranslations = {
+            "你好": "こんにちは",
+            "谢谢": "ありがとう",
+            "再见": "さようなら",
+            "早上好": "おはよう",
+            "晚上好": "こんばんは",
+            "我爱你": "愛してる",
+            "请": "お願いします",
+            "对不起": "すみません",
+            "没关系": "大丈夫です",
+            "请问这个多少钱": "これはいくらですか",
+            "我不懂日语": "日本語が分かりません",
+            "你会说中文吗": "中国語が話せますか",
+            "今天天气很好": "今日は天気がいいです",
+            "我想吃饭": "食べたいです",
+            "我叫李明": "私は李明と申します",
+            "我来自中国": "私は中国から来ました",
+            "很高兴认识你": "お会いできて嬉しいです"
+        };
+        
+        // 日语到中文的翻译数据
+        const jpToZhTranslations = {};
+        for (const [zh, jp] of Object.entries(zhToJpTranslations)) {
+            jpToZhTranslations[jp] = zh;
+        }
+        
+        // 字符计数
+        chineseInput.addEventListener('input', () => {
+            chineseCharCount.textContent = `${chineseInput.value.length} 字符`;
+        });
+        
+        japaneseInput.addEventListener('input', () => {
+            japaneseCharCount.textContent = `${japaneseInput.value.length} 字符`;
+        });
+        
+        // 分割句子的函数
+        function splitSentences(text, isJapanese = false) {
+            if (!text.trim()) return [];
+            
+            // 根据语言使用不同的句子分隔符
+            const separators = isJapanese 
+                ? /([。？！?!])/g  // 日语句子分隔符
+                : /([。，,？！!；;])/g;  // 中文句子分隔符
+                
+            let sentences = text.split(separators)
+                .reduce((acc, curr, i) => {
+                    if (i % 2 === 0) {
+                        acc.push(curr);
+                    } else {
+                        if (acc.length > 0) {
+                            acc[acc.length - 1] += curr;
+                        }
+                    }
+                    return acc;
+                }, [])
+                .map(s => s.trim())
+                .filter(s => s.length > 0);
+                
+            return sentences;
+        }
+        
+        // 添加中文句子到列表
+        function addChineseSentences() {
+            const text = chineseInput.value.trim();
+            if (!text) {
+                showNotification("请输入中文内容");
+                return;
+            }
+            
+            const newSentences = splitSentences(text);
+            if (newSentences.length === 0) {
+                showNotification("未识别到有效句子");
+                return;
+            }
+            
+            // 添加到数据存储
+            sentencesData.chinese = [...sentencesData.chinese, ...newSentences];
+            
+            // 清空输入框
+            chineseInput.value = '';
+            chineseCharCount.textContent = "0 字符";
+            
+            // 更新显示
+            renderSentenceLists();
+            showNotification(`已添加 ${newSentences.length} 个中文句子`);
+        }
+        
+        // 添加日语句子到列表
+        function addJapaneseSentences() {
+            const text = japaneseInput.value.trim();
+            if (!text) {
+                showNotification("请输入日语内容");
+                return;
+            }
+            
+            const newSentences = splitSentences(text, true);
+            if (newSentences.length === 0) {
+                showNotification("未识别到有效句子");
+                return;
+            }
+            
+            // 添加到数据存储
+            sentencesData.japanese = [...sentencesData.japanese, ...newSentences];
+            
+            // 清空输入框
+            japaneseInput.value = '';
+            japaneseCharCount.textContent = "0 字符";
+            
+            // 更新显示
+            renderSentenceLists();
+            showNotification(`已添加 ${newSentences.length} 个日语句子`);
+        }
+        
+        // 渲染句子列表
+        function renderSentenceLists() {
+            // 渲染中文句子列表
+            if (sentencesData.chinese.length === 0) {
+                chineseSentencesContainer.innerHTML = '<div class="text-neutral italic text-center py-8">添加句子后将显示在这里...</div>';
+            } else {
+                chineseSentencesContainer.innerHTML = sentencesData.chinese.map((sentence, index) => `
+                    <div class="sentence-item" data-index="${index}">
+                        <div class="flex items-start">
+                            <span class="text-xs bg-slate-200 rounded-full w-5 h-5 flex items-center justify-center mr-2 mt-0.5 flex-shrink-0">${index + 1}</span>
+                            <span>${sentence}</span>
+                        </div>
+                    </div>
+                `).join('');
+                
+                // 添加点击事件
+                document.querySelectorAll('#chinese-sentences .sentence-item').forEach(item => {
+                    item.addEventListener('click', handleChineseSentenceClick);
+                });
+            }
+            
+            // 渲染日语句子列表
+            if (sentencesData.japanese.length === 0) {
+                japaneseSentencesContainer.innerHTML = '<div class="text-neutral italic text-center py-8">添加句子后将显示在这里...</div>';
+            } else {
+                japaneseSentencesContainer.innerHTML = sentencesData.japanese.map((sentence, index) => `
+                    <div class="sentence-item" data-index="${index}">
+                        <div class="flex items-start">
+                            <span class="text-xs bg-slate-200 rounded-full w-5 h-5 flex items-center justify-center mr-2 mt-0.5 flex-shrink-0">${index + 1}</span>
+                            <span>${sentence}</span>
+                        </div>
+                    </div>
+                `).join('');
+                
+                // 添加点击事件
+                document.querySelectorAll('#japanese-sentences .sentence-item').forEach(item => {
+                    item.addEventListener('click', handleJapaneseSentenceClick);
+                });
+            }
+            
+            // 更新句子计数
+            chineseSentenceCount.textContent = `${sentencesData.chinese.length} 句`;
+            japaneseSentenceCount.textContent = `${sentencesData.japanese.length} 句`;
+        }
+        
+        // 处理中文句子点击
+        function handleChineseSentenceClick(e) {
+            const index = parseInt(e.currentTarget.dataset.index);
+            
+            // 移除所有active类
+            document.querySelectorAll('.sentence-item').forEach(item => {
+                item.classList.remove('active', 'sync-highlight');
+            });
+            
+            // 添加active类
+            e.currentTarget.classList.add('active');
+            
+            // 高亮对应的日语句子（如果存在）
+            const japaneseItem = document.querySelector(`#japanese-sentences .sentence-item[data-index="${index}"]`);
+            if (japaneseItem) {
+                japaneseItem.classList.add('active', 'sync-highlight');
+                
+                // 滚动到视图
+                japaneseItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+        
+        // 处理日语句子点击
+        function handleJapaneseSentenceClick(e) {
+            const index = parseInt(e.currentTarget.dataset.index);
+            
+            // 移除所有active类
+            document.querySelectorAll('.sentence-item').forEach(item => {
+                item.classList.remove('active', 'sync-highlight');
+            });
+            
+            // 添加active类
+            e.currentTarget.classList.add('active');
+            
+            // 高亮对应的中文句子（如果存在）
+            const chineseItem = document.querySelector(`#chinese-sentences .sentence-item[data-index="${index}"]`);
+            if (chineseItem) {
+                chineseItem.classList.add('active', 'sync-highlight');
+                
+                // 滚动到视图
+                chineseItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+        
+        // 中文翻译为日语
+        function translateZhToJp() {
+            if (sentencesData.chinese.length === 0) {
+                showNotification("请先添加中文句子");
+                return;
+            }
+            
+            // 显示加载状态
+            japaneseSentencesContainer.innerHTML = '<div class="text-neutral italic text-center py-8"><i class="fa fa-circle-o-notch fa-spin mr-2"></i>翻译中...</div>';
+            
+            // 模拟API请求延迟
+            setTimeout(() => {
+                const translated = [];
+                
+                sentencesData.chinese.forEach(sentence => {
+                    // 查找翻译，如果没有则保留原句并标记
+                    translated.push(zhToJpTranslations[sentence] || `[未找到翻译: ${sentence}]`);
+                });
+                
+                // 更新日语句子列表
+                sentencesData.japanese = translated;
+                
+                // 更新显示
+                renderSentenceLists();
+                showNotification("中文翻译为日语完成");
+            }, 1000);
+        }
+        
+        // 日语翻译为中文
+        function translateJpToZh() {
+            if (sentencesData.japanese.length === 0) {
+                showNotification("请先添加日语句子");
+                return;
+            }
+            
+            // 显示加载状态
+            chineseSentencesContainer.innerHTML = '<div class="text-neutral italic text-center py-8"><i class="fa fa-circle-o-notch fa-spin mr-2"></i>翻译中...</div>';
+            
+            // 模拟API请求延迟
+            setTimeout(() => {
+                const translated = [];
+                
+                sentencesData.japanese.forEach(sentence => {
+                    // 查找翻译，如果没有则保留原句并标记
+                    translated.push(jpToZhTranslations[sentence] || `[未找到翻译: ${sentence}]`);
+                });
+                
+                // 更新中文句子列表
+                sentencesData.chinese = translated;
+                
+                // 更新显示
+                renderSentenceLists();
+                showNotification("日语翻译为中文完成");
+            }, 1000);
+        }
+        
+        // 交换语言内容
+        function swapLanguages() {
+            if (sentencesData.chinese.length === 0 && sentencesData.japanese.length === 0) {
+                showNotification("没有可交换的内容");
+                return;
+            }
+            
+            // 交换内容
+            const temp = sentencesData.chinese;
+            sentencesData.chinese = sentencesData.japanese;
+            sentencesData.japanese = temp;
+            
+            // 更新显示
+            renderSentenceLists();
+            showNotification("已交换中日句子");
+        }
+        
+        // 清空中文句子
+        function clearChinese() {
+            if (sentencesData.chinese.length === 0) {
+                showNotification("中文列表已为空");
+                return;
+            }
+            
+            sentencesData.chinese = [];
+            renderSentenceLists();
+            showNotification("已清空中文句子");
+        }
+        
+        // 清空日语句子
+        function clearJapanese() {
+            if (sentencesData.japanese.length === 0) {
+                showNotification("日语列表已为空");
+                return;
+            }
+            
+            sentencesData.japanese = [];
+            renderSentenceLists();
+            showNotification("已清空日语句子");
+        }
+        
+        // 清空全部
+        function clearAll() {
+            if (sentencesData.chinese.length === 0 && sentencesData.japanese.length === 0) {
+                showNotification("所有列表已为空");
+                return;
+            }
+            
+            sentencesData.chinese = [];
+            sentencesData.japanese = [];
+            renderSentenceLists();
+            showNotification("已清空全部内容");
+        }
+        
+        // 显示通知
+        function showNotification(message) {
+            notificationText.textContent = message;
+            notification.classList.remove('translate-y-20', 'opacity-0');
+            notification.classList.add('translate-y-0', 'opacity-100');
+            
+            setTimeout(() => {
+                notification.classList.remove('translate-y-0', 'opacity-100');
+                notification.classList.add('translate-y-20', 'opacity-0');
+            }, 2000);
+        }
+        
+        // 事件监听
+        addChineseBtn.addEventListener('click', addChineseSentences);
+        addJapaneseBtn.addEventListener('click', addJapaneseSentences);
+        translateZhToJpBtn.addEventListener('click', translateZhToJp);
+        translateJpToZhBtn.addEventListener('click', translateJpToZh);
+        clearChineseBtn.addEventListener('click', clearChinese);
+        clearJapaneseBtn.addEventListener('click', clearJapanese);
+        clearAllBtn.addEventListener('click', clearAll);
+        swapBtn.addEventListener('click', swapLanguages);
+        
+        // 按Enter键添加句子（带Shift可换行）
+        chineseInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                addChineseSentences();
+            }
+        });
+        
+        japaneseInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                addJapaneseSentences();
+            }
+        });
+        
+        // 初始化
+        renderSentenceLists();
+    </script>
+</body>
+</html>
+    
